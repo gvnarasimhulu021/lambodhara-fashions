@@ -31,6 +31,7 @@ Requirements: Node.js 20 or newer and npm.
 
    - Open **Supabase Dashboard → SQL Editor** and run `supabase-setup.sql`.
    - This grants privileges to `anon` / `authenticated`, adds RLS policies (public read of products/settings and visit inserts; authenticated admin writes), seeds `settings` row `id = 1`, and inserts starter products if `products` is empty.
+   - **Already ran `supabase-setup.sql` earlier?** Run `supabase-settings-upgrade.sql` once instead — it adds the new dynamic website settings columns (`shop_name`, `hero_title`, etc.) to your existing `settings` row without touching your current numbers or products.
 
 4. Create an admin login:
 
@@ -53,7 +54,11 @@ Requirements: Node.js 20 or newer and npm.
 ## Supabase tables
 
 - `products`: `id`, `name`, `category` (`'Mens' | 'Womens' | 'Jewellery'`), `price`, `description`, `images` (`jsonb` array of Cloudinary `secure_url` strings), `in_stock` (boolean), `created_at`
-- `settings`: `id` (`1`), `whatsapp_number`, `contact_number`
+- `settings` (row `id = 1`, editable entirely from `/admin` → **Settings**):
+  - Contact & WhatsApp: `whatsapp_number`, `contact_number`, `whatsapp_message_template` (`{product_name}`, `{price}`, `{url}` placeholders)
+  - Shop Details: `shop_name`, `tagline`, `location`, `address`, `business_hours`, `instagram_url`
+  - Storefront Content: `announcement_text` (empty hides the top bar), `hero_title`, `hero_subtitle`
+  - Fetched once at startup by `SettingsProvider` (`src/settingsContext.jsx`); every field falls back to a sensible default when empty or loading. Saving runs `.upsert({ id: 1, ...fields })` and shows a green **"Saved successfully!"** banner.
 - `visits`: `id`, `visited_at` (`timestamptz`)
 
 Product URLs use the product `id` (`/item/:id`). Storefront category URLs (`/category/men`, `/category/women`, `/category/jewellery`) map to `Mens`, `Womens`, and `Jewellery` rows.

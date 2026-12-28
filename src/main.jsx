@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   BrowserRouter,
@@ -7,10 +7,10 @@ import {
   Route,
   Routes,
   useLocation,
-  useNavigate,
   useParams,
 } from 'react-router-dom';
 import { supabase } from './supabaseClient';
+import { SettingsProvider, defaultSettings, useSettings } from './settingsContext';
 import './styles.css';
 
 const categories = [
@@ -19,13 +19,33 @@ const categories = [
   { id: 'Jewellery', slug: 'jewellery', title: 'Jewellery', path: '/category/jewellery', note: 'The finishing touches', image: 'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=1000&q=85' },
 ];
 
-const defaultSettings = { whatsappNumber: '+918374253673', contactNumber: '+918374253673' };
-
 const categoryName = (id) => categories.find((category) => category.id.toLowerCase() === String(id || '').toLowerCase())?.title || 'Collection';
 const categoryBySlug = (slug) => categories.find((category) => category.slug === slug);
 const categoryById = (id) => categories.find((category) => category.id === id);
 const formatPrice = (price) => `₹${Number(price || 0).toLocaleString('en-IN')}`;
 const phoneDigits = (number) => String(number || '').replace(/\D/g, '');
+
+function whatsappDigits(number) {
+  let digits = String(number || '').replace(/\D/g, '');
+  if (digits.startsWith('0')) digits = digits.replace(/^0+/, '');
+  if (digits.length === 10) digits = `91${digits}`;
+  return digits || phoneDigits(defaultSettings.whatsapp_number);
+}
+
+function externalUrl(url) {
+  const value = String(url || '').trim();
+  if (!value) return '';
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+function buildWhatsAppMessage(template, product, shopName) {
+  const source = String(template || '').trim() || defaultSettings.whatsapp_message_template;
+  return source
+    .replaceAll('{product_name}', product.name)
+    .replaceAll('{price}', formatPrice(product.price))
+    .replaceAll('{url}', window.location.href)
+    .replaceAll('{shop_name}', shopName || defaultSettings.shop_name);
+}
 
 function parseImages(value) {
   if (Array.isArray(value)) return value.filter((image) => typeof image === 'string' && image);
@@ -77,16 +97,6 @@ async function fetchProducts(categoryId) {
   return data || [];
 }
 
-async function fetchSettings() {
-  const { data, error } = await supabase.from('settings').select('whatsapp_number, contact_number').eq('id', 1).maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) return defaultSettings;
-  return {
-    whatsappNumber: data.whatsapp_number || defaultSettings.whatsappNumber,
-    contactNumber: data.contact_number || defaultSettings.contactNumber,
-  };
-}
-
 async function fetchVisitMetrics() {
   const countQuery = (startIso) => {
     let query = supabase.from('visits').select('id', { count: 'exact', head: true });
@@ -103,23 +113,9 @@ async function fetchVisitMetrics() {
   return { today: today.count || 0, last7Days: last7Days.count || 0, total: total.count || 0 };
 }
 
-function useSettings() {
-  const [settings, setSettings] = useState(defaultSettings);
-  const refreshSettings = useCallback(async () => {
-    try {
-      setSettings(await fetchSettings());
-    } catch (error) {
-      console.error(error);
-    }
-  }, []);
-
-  useEffect(() => { refreshSettings(); }, [refreshSettings]);
-  return { settings, refreshSettings };
-}
-
 function App() {
   const location = useLocation();
-  const { settings, refreshSettings } = useSettings();
+  const { settings } = useSettings();
 
   useEffect(() => {
     if (location.pathname.startsWith('/admin')) return;
@@ -137,37 +133,45 @@ function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Home settings={settings} />} />
-      <Route path="/shop" element={<CollectionPage settings={settings} title="Shop all" />} />
-      <Route path="/category/:category" element={<CollectionPage settings={settings} />} />
-      <Route path="/item/:id" element={<ProductPage settings={settings} />} />
-      <Route path="/admin/*" element={<AdminApp settings={settings} onSettingsSaved={refreshSettings} />} />
-      <Route path="*" element={<NotFound settings={settings} />} />
+      <Route path="/" element={<Home />} />
+      <Route path="/shop" element={<CollectionPage title="Shop all" />} />
+      <Route path="/category/:category" element={<CollectionPage />} />
+      <Route path="/item/:id" element={<ProductPage />} />
+      <Route path="/admin/*" element={<AdminApp />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
 
 function BrandMark() {
+  const { settings } = useSettings();
+  const name = settings.shop_name || defaultSettings.shop_name;
+  const words = name.toUpperCase().split(/\s+/).filter(Boolean);
+  const lastWord = words.length > 1 ? words.pop() : '';
   return (
     <>
       <img className="wordmark-idol" src="/ganesha-idol.svg" alt="" aria-hidden="true" />
-      LAMBODHARA <span>FASHIONS</span>
+      {lastWord ? <>{words.join(' ')} <span>{lastWord}</span></> : name}
     </>
   );
 }
 
-function Header({ settings }) {
+function Header() {
+  const { settings } = useSettings();
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <header className="site-header">
+      {settings.announcement_text && (
+        <div className="announcement-bar" role="region" aria-label="Shop announcement">{settings.announcement_text}</div>
+      )}
       <div className="header-top">
-        <Link className="wordmark" to="/" aria-label="Lambodhara Fashions home">
+        <Link className="wordmark" to="/" aria-label={`${settings.shop_name} home`}>
           <BrandMark />
         </Link>
-        <span className="header-location">Vempalli, Andhra Pradesh</span>
+        <span className="header-location">{settings.location}</span>
         <div className="header-actions">
-          <a className="header-phone" href={`tel:${phoneDigits(settings.contactNumber)}`}>
-            {settings.contactNumber || '+91 83742 53673'}
+          <a className="header-phone" href={`tel:${phoneDigits(settings.contact_number)}`}>
+            {settings.contact_number}
           </a>
           <Link className="admin-login-link" to="/admin">Admin login</Link>
         </div>
@@ -186,24 +190,29 @@ function Header({ settings }) {
   );
 }
 
-function Footer({ settings }) {
+function Footer() {
+  const { settings } = useSettings();
+  const instagramHref = externalUrl(settings.instagram_url);
   return (
     <footer className="site-footer">
-      <div>
+      <div className="footer-brand">
         <Link className="wordmark footer-wordmark" to="/"><BrandMark /></Link>
-        <p>Thoughtful style, right here in Vempalli.</p>
+        <p>{settings.tagline}</p>
+        <p>{settings.address}</p>
+        <p>{settings.business_hours}</p>
       </div>
       <div className="footer-links">
-        <a href={`tel:${phoneDigits(settings.contactNumber)}`}>Call us · {settings.contactNumber}</a>
+        <a href={`tel:${phoneDigits(settings.contact_number)}`}>Call us · {settings.contact_number}</a>
+        {instagramHref && <a href={instagramHref} target="_blank" rel="noreferrer">Instagram ↗</a>}
         <Link className="footer-admin-link" to="/admin">Admin login</Link>
       </div>
-      <span>© {new Date().getFullYear()} Lambodhara Fashions</span>
+      <span>© {new Date().getFullYear()} {settings.shop_name}</span>
     </footer>
   );
 }
 
-function Layout({ settings, children }) {
-  return <><Header settings={settings} /><main>{children}</main><Footer settings={settings} /></>;
+function Layout({ children }) {
+  return <><Header /><main>{children}</main><Footer /></>;
 }
 
 function ProductCard({ product }) {
@@ -234,7 +243,8 @@ function SectionHeading({ eyebrow, title, linkTo, linkText }) {
   );
 }
 
-function Home({ settings }) {
+function Home() {
+  const { settings } = useSettings();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -246,17 +256,20 @@ function Home({ settings }) {
       .then((items) => { if (active) { setProducts(items); setError(''); } })
       .catch((reason) => { if (active) setError(reason.message); })
       .finally(() => { if (active) setLoading(false); });
-    document.title = 'Lambodhara Fashions — Vempalli';
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    document.title = `${settings.shop_name} — ${settings.location}`;
+  }, [settings.shop_name, settings.location]);
+
   return (
-    <Layout settings={settings}>
+    <Layout>
       <section className="hero">
         <div className="hero-copy">
-          <span className="eyebrow hero-eyebrow">A little closer to home</span>
-          <h1>Good things<br />look good on you.</h1>
-          <p>Pieces to love, wear, and make your own. Find your next favourite at Lambodhara Fashions.</p>
+          <span className="eyebrow hero-eyebrow">{settings.tagline}</span>
+          <h1>{settings.hero_title}</h1>
+          <p>{settings.hero_subtitle}</p>
           <Link className="button button-light" to="/shop">Shop all <span aria-hidden="true">↗</span></Link>
         </div>
         <div className="hero-image" role="img" aria-label="New season fashion collection" />
@@ -293,12 +306,13 @@ function Home({ settings }) {
         {loading && !error && <p className="empty-state">Loading collection…</p>}
         {!loading && !error && products.length === 0 && <p className="empty-state">New favourites are on their way.</p>}
       </section>
-      <section className="visit-note"><span className="eyebrow">A good find, just around the corner</span><p>Your next favourite is waiting in Vempalli.</p><a href={`tel:${phoneDigits(settings.contactNumber)}`}>Come say hello <span aria-hidden="true">↗</span></a></section>
+      <section className="visit-note"><span className="eyebrow">{settings.business_hours}</span><p>Your next favourite is waiting in {settings.location}.</p><a href={`tel:${phoneDigits(settings.contact_number)}`}>Come say hello <span aria-hidden="true">↗</span></a></section>
     </Layout>
   );
 }
 
-function CollectionPage({ settings, title: initialTitle }) {
+function CollectionPage({ title: initialTitle }) {
+  const { settings } = useSettings();
   const { category } = useParams();
   const categoryInfo = category ? categoryBySlug(category) : null;
   const title = initialTitle || categoryInfo?.title || 'Collection';
@@ -312,7 +326,7 @@ function CollectionPage({ settings, title: initialTitle }) {
       setProducts([]);
       setError('That collection could not be found.');
       setLoading(false);
-      document.title = `Collection not found | Lambodhara Fashions`;
+      document.title = `Collection not found | ${settings.shop_name}`;
       return () => { active = false; };
     }
     setLoading(true);
@@ -321,12 +335,12 @@ function CollectionPage({ settings, title: initialTitle }) {
       .then((items) => { if (active) setProducts(items); })
       .catch((reason) => { if (active) setError(reason.message); })
       .finally(() => { if (active) setLoading(false); });
-    document.title = `${title} | Lambodhara Fashions`;
+    document.title = `${title} | ${settings.shop_name}`;
     return () => { active = false; };
-  }, [category, title]);
+  }, [category, title, settings.shop_name]);
 
   return (
-    <Layout settings={settings}>
+    <Layout>
       <section className="collection-intro content-width">
         <span className="eyebrow">{categoryInfo ? categoryInfo.title : 'The whole collection'}</span>
         <h1>{title}</h1>
@@ -342,7 +356,8 @@ function CollectionPage({ settings, title: initialTitle }) {
   );
 }
 
-function ProductPage({ settings }) {
+function ProductPage() {
+  const { settings } = useSettings();
   const { id } = useParams();
   const [product, setProduct] = useState(null);
   const [error, setError] = useState('');
@@ -360,26 +375,26 @@ function ProductPage({ settings }) {
         if (!active) return;
         if (queryError || !data) {
           setError(queryError?.message || 'That item could not be found.');
-          document.title = 'Item not found | Lambodhara Fashions';
+          document.title = `Item not found | ${settings.shop_name}`;
         } else {
           setProduct(data);
-          document.title = `${data.name} | Lambodhara Fashions`;
-          document.querySelector('meta[name="description"]')?.setAttribute('content', `${data.name} at Lambodhara Fashions, Vempalli.`);
+          document.title = `${data.name} | ${settings.shop_name}`;
+          document.querySelector('meta[name="description"]')?.setAttribute('content', `${data.name} at ${settings.shop_name}, ${settings.location}.`);
         }
       })
       .finally(() => { if (active) setLoading(false); });
 
     return () => { active = false; };
-  }, [id]);
+  }, [id, settings.shop_name, settings.location]);
 
-  if (error) return <Layout settings={settings}><div className="content-width not-found"><span className="eyebrow">A little detour</span><h1>We couldn&apos;t find that piece.</h1><Link className="button button-dark" to="/shop">Browse the collection</Link></div></Layout>;
-  if (loading || !product) return <Layout settings={settings}><div className="content-width loading-state">Finding your piece…</div></Layout>;
+  if (error) return <Layout><div className="content-width not-found"><span className="eyebrow">A little detour</span><h1>We couldn&apos;t find that piece.</h1><Link className="button button-dark" to="/shop">Browse the collection</Link></div></Layout>;
+  if (loading || !product) return <Layout><div className="content-width loading-state">Finding your piece…</div></Layout>;
 
   const images = parseImages(product.images);
-  const orderText = `Hi Lambodhara Fashions! I'm interested in ${product.name} (${formatPrice(product.price)}). ${window.location.href}`;
-  const orderLink = `https://wa.me/${phoneDigits(settings.whatsappNumber)}?text=${encodeURIComponent(orderText)}`;
+  const orderText = buildWhatsAppMessage(settings.whatsapp_message_template, product, settings.shop_name);
+  const orderLink = `https://wa.me/${whatsappDigits(settings.whatsapp_number)}?text=${encodeURIComponent(orderText)}`;
   return (
-    <Layout settings={settings}>
+    <Layout>
       <div className="breadcrumbs content-width"><Link to="/">Home</Link><span>/</span><Link to={categoryById(product.category)?.path || '/shop'}>{categoryName(product.category)}</Link><span>/</span><span>{product.name}</span></div>
       <article className="product-detail content-width">
         <div className="detail-gallery">
@@ -390,21 +405,21 @@ function ProductPage({ settings }) {
           <span className="eyebrow">{categoryName(product.category)}</span>
           <h1>{product.name}</h1>
           <p className="detail-price">{formatPrice(product.price)}</p>
-          <p className="detail-description">{product.description || 'A lovely find from Lambodhara Fashions, Vempalli.'}</p>
+          <p className="detail-description">{product.description || `A lovely find from ${settings.shop_name}, ${settings.location}.`}</p>
           {product.in_stock ? <a className="button button-dark order-button" href={orderLink} target="_blank" rel="noreferrer">Buy on WhatsApp <span aria-hidden="true">↗</span></a> : <p className="out-of-stock">Currently out of stock</p>}
-          <p className="detail-contact">Questions? <a href={`tel:${phoneDigits(settings.contactNumber)}`}>Call us at {settings.contactNumber}</a></p>
-          <div className="detail-note"><span>01</span><p>Thoughtfully picked, right here in Vempalli.</p></div>
+          <p className="detail-contact">Questions? <a href={`tel:${phoneDigits(settings.contact_number)}`}>Call us at {settings.contact_number}</a></p>
+          <div className="detail-note"><span>01</span><p>Thoughtfully picked, right here in {settings.location}.</p></div>
         </div>
       </article>
     </Layout>
   );
 }
 
-function NotFound({ settings }) {
-  return <Layout settings={settings}><div className="content-width not-found"><span className="eyebrow">Page not found</span><h1>Looks like this page took a little walk.</h1><Link className="button button-dark" to="/">Back to home</Link></div></Layout>;
+function NotFound() {
+  return <Layout><div className="content-width not-found"><span className="eyebrow">Page not found</span><h1>Looks like this page took a little walk.</h1><Link className="button button-dark" to="/">Back to home</Link></div></Layout>;
 }
 
-function AdminApp({ settings, onSettingsSaved }) {
+function AdminApp() {
   const [user, setUser] = useState(undefined);
 
   useEffect(() => {
@@ -423,7 +438,7 @@ function AdminApp({ settings, onSettingsSaved }) {
 
   if (user === undefined) return <div className="admin-loading">Loading secure dashboard…</div>;
   if (!user) return <AdminLogin />;
-  return <AdminDashboard user={user} initialSettings={settings} onSettingsSaved={onSettingsSaved} />;
+  return <AdminDashboard user={user} />;
 }
 
 function AdminLogin() {
@@ -463,11 +478,11 @@ function AdminLogin() {
   );
 }
 
-function AdminDashboard({ user, initialSettings, onSettingsSaved }) {
+function AdminDashboard({ user }) {
+  const { settings } = useSettings();
   const [section, setSection] = useState('overview');
   const [products, setProducts] = useState([]);
   const [metrics, setMetrics] = useState(null);
-  const [settings, setSettings] = useState(initialSettings);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -531,9 +546,9 @@ function AdminDashboard({ user, initialSettings, onSettingsSaved }) {
         <div className="sidebar-bottom"><span>Signed in as <strong>{user.email}</strong></span><button className="sidebar-logout" onClick={logout}>Sign out</button><Link to="/" className="back-store-link">← View shop</Link></div>
       </aside>
       <main className="admin-main">
-        <div className="admin-topbar"><span className="eyebrow">Lambodhara Fashions · Vempalli</span><span className="admin-user">Signed in as <strong>{user.email}</strong></span></div>
-        {error && <p className="notice notice-error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}>×</button></p>}
-        {success && <p className="notice notice-success" role="status">{success}<button aria-label="Dismiss message" onClick={() => setSuccess('')}>×</button></p>}
+        <div className="admin-topbar"><span className="eyebrow">{settings.shop_name}</span><span className="admin-user">Signed in as <strong>{user.email}</strong></span></div>
+        {error && <p className="notice notice-error" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={() => setError('')}>×</button></p>}
+        {success && <p className="notice notice-success" role="status">{success}<button type="button" aria-label="Dismiss message" onClick={() => setSuccess('')}>×</button></p>}
         {loading ? <p className="loading-state">Loading your shop…</p> : section === 'overview' ? (
           <section className="admin-content">
             <div className="admin-heading-row"><div><span className="eyebrow">Your shop at a glance</span><h1>Overview</h1></div><div className="admin-heading-actions"><Link className="button button-outline" to="/">View shop <span aria-hidden="true">↗</span></Link><button className="button button-dark" onClick={() => setSection('items')}>Manage items <span aria-hidden="true">↗</span></button></div></div>
@@ -550,7 +565,7 @@ function AdminDashboard({ user, initialSettings, onSettingsSaved }) {
         ) : section === 'items' ? (
           <ItemsSection products={products} onRefresh={refresh} onStock={setStock} onDelete={deleteProduct} onError={setError} onSuccess={setSuccess} />
         ) : (
-          <SettingsSection initialSettings={settings} onSaved={async (next) => { setSettings(next); await onSettingsSaved(); setSuccess('Shop contact details updated.'); }} onError={setError} onSuccess={setSuccess} />
+          <SettingsSection />
         )}
       </main>
     </div>
@@ -684,29 +699,46 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
   );
 }
 
-function SettingsSection({ initialSettings, onSaved, onError, onSuccess }) {
-  const [whatsappNumber, setWhatsappNumber] = useState(initialSettings.whatsappNumber);
-  const [contactNumber, setContactNumber] = useState(initialSettings.contactNumber);
+function SettingsSection() {
+  const { settings, loading, settingsError, saveSettings } = useSettings();
+  const [form, setForm] = useState(() => ({ ...settings }));
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const successTimerRef = useRef(null);
+
   const [newPassword, setNewPassword] = useState('');
   const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordNotice, setPasswordNotice] = useState({ error: '', success: '' });
+
+  useEffect(() => {
+    setForm({ ...settings });
+  }, [settings]);
+
+  useEffect(() => () => {
+    if (successTimerRef.current) clearTimeout(successTimerRef.current);
+  }, []);
+
+  function updateField(field) {
+    return (event) => {
+      const { value } = event.target;
+      setForm((current) => ({ ...current, [field]: value }));
+      setSaved(false);
+    };
+  }
 
   async function submit(event) {
     event.preventDefault();
     setSaving(true);
-    onError('');
+    setSaveError('');
+    setSaved(false);
     try {
-      const { data, error } = await supabase.from('settings').upsert({
-        id: 1,
-        whatsapp_number: whatsappNumber.trim(),
-        contact_number: contactNumber.trim(),
-      }).select('whatsapp_number, contact_number').single();
-      if (error) throw new Error(error.message);
-      setWhatsappNumber(data.whatsapp_number);
-      setContactNumber(data.contact_number);
-      await onSaved({ whatsappNumber: data.whatsapp_number, contactNumber: data.contact_number });
+      await saveSettings(form);
+      setSaved(true);
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+      successTimerRef.current = setTimeout(() => setSaved(false), 6000);
     } catch (reason) {
-      onError(reason.message);
+      setSaveError(reason.message);
     } finally {
       setSaving(false);
     }
@@ -715,30 +747,116 @@ function SettingsSection({ initialSettings, onSaved, onError, onSuccess }) {
   async function changePassword(event) {
     event.preventDefault();
     setPasswordSaving(true);
-    onError('');
+    setPasswordNotice({ error: '', success: '' });
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw new Error(error.message);
       setNewPassword('');
-      onSuccess('Your admin password was updated.');
+      setPasswordNotice({ error: '', success: 'Your admin password was updated.' });
     } catch (reason) {
-      onError(reason.message);
+      setPasswordNotice({ error: reason.message, success: '' });
     } finally {
       setPasswordSaving(false);
     }
   }
 
   return (
-    <section className="admin-content">
-      <div className="admin-heading-row"><div><span className="eyebrow">How customers reach you</span><h1>Settings</h1></div></div>
-      <form className="settings-form" onSubmit={submit}>
-        <p>These details appear on your shop and are used when customers ask about an item.</p>
-        <label>WhatsApp order number<input type="tel" autoComplete="tel" value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} placeholder="+91 83742 53673" required /><small>Include your country code. Customers will use this number to ask about products.</small></label>
-        <label>Shop contact number<input type="tel" autoComplete="tel" value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} placeholder="+91 83742 53673" required /><small>Shown in the shop header and item pages.</small></label>
-        <button className="button button-dark" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
+    <section className="admin-content settings-admin">
+      <div className="admin-heading-row"><div><span className="eyebrow">Customize your website</span><h1>Settings</h1></div><Link className="button button-outline" to="/">View shop <span aria-hidden="true">↗</span></Link></div>
+      <p className="settings-intro">Everything on your storefront updates from these settings. Leave an optional field blank to use the default (or hide it for announcement and Instagram).</p>
+      {!loading && settingsError && (
+        <p className="notice notice-error" role="alert">Couldn&apos;t load saved settings from Supabase ({settingsError}). Showing default values — saving will create/update row 1.</p>
+      )}
+      <form className="settings-groups" onSubmit={submit}>
+        <section className="settings-group">
+          <div className="settings-group-heading">
+            <h2>Contact &amp; WhatsApp</h2>
+            <p>Numbers customers call or message, and the pre-filled WhatsApp order text.</p>
+          </div>
+          <div className="settings-grid">
+            <label>WhatsApp order number
+              <input type="tel" autoComplete="tel" value={form.whatsapp_number} onChange={updateField('whatsapp_number')} placeholder={defaultSettings.whatsapp_number} />
+              <small>Include country code (e.g. +91 83742 53673). 10-digit numbers automatically get +91.</small>
+            </label>
+            <label>Shop contact number
+              <input type="tel" autoComplete="tel" value={form.contact_number} onChange={updateField('contact_number')} placeholder={defaultSettings.contact_number} />
+              <small>Shown in the header, footer, and product pages for calls.</small>
+            </label>
+            <label className="settings-full">WhatsApp message template
+              <textarea rows={3} value={form.whatsapp_message_template} onChange={updateField('whatsapp_message_template')} placeholder={defaultSettings.whatsapp_message_template} />
+              <small>Placeholders: <code>{'{product_name}'}</code> = item name, <code>{'{price}'}</code> = item price, <code>{'{url}'}</code> = item link.</small>
+            </label>
+          </div>
+        </section>
+
+        <section className="settings-group">
+          <div className="settings-group-heading">
+            <h2>Shop Details</h2>
+            <p>Your brand name and how customers find and reach your shop.</p>
+          </div>
+          <div className="settings-grid">
+            <label>Shop name
+              <input type="text" value={form.shop_name} onChange={updateField('shop_name')} placeholder={defaultSettings.shop_name} />
+              <small>Appears in the header, footer, browser tab, and admin dashboard.</small>
+            </label>
+            <label>Tagline
+              <input type="text" value={form.tagline} onChange={updateField('tagline')} placeholder={defaultSettings.tagline} />
+              <small>Shown under your logo in the footer and above the hero title.</small>
+            </label>
+            <label>Location (short)
+              <input type="text" value={form.location} onChange={updateField('location')} placeholder={defaultSettings.location} />
+              <small>Shown in the top header bar.</small>
+            </label>
+            <label>Business hours
+              <input type="text" value={form.business_hours} onChange={updateField('business_hours')} placeholder={defaultSettings.business_hours} />
+              <small>Example: Open daily · 10:00 AM – 8:00 PM</small>
+            </label>
+            <label className="settings-full">Full address
+              <textarea rows={2} value={form.address} onChange={updateField('address')} placeholder={defaultSettings.address} />
+              <small>Street / shop address shown in the footer.</small>
+            </label>
+            <label className="settings-full">Instagram URL (optional)
+              <input type="text" inputMode="url" value={form.instagram_url} onChange={updateField('instagram_url')} placeholder="https://instagram.com/yourshop" />
+              <small>Leave empty to hide the Instagram link in the footer.</small>
+            </label>
+          </div>
+        </section>
+
+        <section className="settings-group">
+          <div className="settings-group-heading">
+            <h2>Storefront Content</h2>
+            <p>Announcement banner and the main Home page hero text.</p>
+          </div>
+          <div className="settings-grid">
+            <label className="settings-full">Top announcement bar (optional)
+              <input type="text" value={form.announcement_text} onChange={updateField('announcement_text')} placeholder="e.g. Free delivery in Vempalli on orders above ₹999!" />
+              <small>Shown as a green bar at the very top of every page. Leave empty to hide it.</small>
+            </label>
+            <label className="settings-full">Hero title
+              <textarea rows={2} value={form.hero_title} onChange={updateField('hero_title')} placeholder={defaultSettings.hero_title} />
+              <small>Main large heading on the Home page. Press Enter to add a line break.</small>
+            </label>
+            <label className="settings-full">Hero subtitle
+              <textarea rows={3} value={form.hero_subtitle} onChange={updateField('hero_subtitle')} placeholder={defaultSettings.hero_subtitle} />
+              <small>Short description shown under the hero heading.</small>
+            </label>
+          </div>
+        </section>
+
+        <div className="settings-save-bar">
+          {saveError && <p className="notice notice-error" role="alert">{saveError}<button type="button" aria-label="Dismiss error" onClick={() => setSaveError('')}>×</button></p>}
+          {saved && <p className="notice notice-success" role="status">Saved successfully!<button type="button" aria-label="Dismiss message" onClick={() => setSaved(false)}>×</button></p>}
+          <div className="settings-save-actions">
+            <button type="submit" className="button button-dark" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
+            <span>{saving ? 'Saving to Supabase…' : 'Changes go live on your shop right after saving.'}</span>
+          </div>
+        </div>
       </form>
-      <form className="settings-form" onSubmit={changePassword}>
+
+      <form className="settings-form password-form" onSubmit={changePassword}>
         <p><strong>Admin password</strong></p>
+        {passwordNotice.error && <div className="notice notice-error password-notice" role="alert">{passwordNotice.error}</div>}
+        {passwordNotice.success && <div className="notice notice-success password-notice" role="status">{passwordNotice.success}</div>}
         <label>New password<input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="At least 8 characters" required /></label>
         <button className="button button-dark" disabled={passwordSaving}>{passwordSaving ? 'Updating…' : 'Update password'}</button>
       </form>
@@ -749,7 +867,11 @@ function SettingsSection({ initialSettings, onSaved, onError, onSuccess }) {
 const root = createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
-    <BrowserRouter><App /></BrowserRouter>
+    <BrowserRouter>
+      <SettingsProvider>
+        <App />
+      </SettingsProvider>
+    </BrowserRouter>
   </React.StrictMode>,
 );
 
