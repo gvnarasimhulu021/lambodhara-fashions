@@ -156,6 +156,16 @@ function BrandMark() {
   );
 }
 
+function SignOutIcon() {
+  return (
+    <svg className="sign-out-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
 function Header() {
   const { settings } = useSettings();
   return (
@@ -568,12 +578,16 @@ function AdminDashboard({ user }) {
         <div className="sidebar-bottom"><span>Signed in as <strong>{user.email}</strong></span><button className="sidebar-logout" onClick={logout}>Sign out</button></div>
       </aside>
       <main className="admin-main">
-        <div className="admin-topbar"><span className="eyebrow">{settings.shop_name}</span><span className="admin-user">Signed in as <strong>{user.email}</strong></span></div>
+        <div className="admin-topbar">
+          <span className="eyebrow">{settings.shop_name}</span>
+          <span className="admin-user">Signed in as <strong>{user.email}</strong></span>
+          <button type="button" className="mobile-sign-out" onClick={logout}><SignOutIcon />Sign out</button>
+        </div>
         {error && <p className="notice notice-error" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={() => setError('')}>×</button></p>}
         {success && <p className="notice notice-success" role="status">{success}<button type="button" aria-label="Dismiss message" onClick={() => setSuccess('')}>×</button></p>}
         {loading ? <p className="loading-state">Loading your shop…</p> : section === 'overview' ? (
           <section className="admin-content">
-            <div className="admin-heading-row"><div><span className="eyebrow">Your shop at a glance</span><h1>Overview</h1></div><div className="admin-heading-actions"><Link className="button button-outline" to="/">View shop <span aria-hidden="true">↗</span></Link><button className="button button-dark" onClick={() => setSection('items')}>Manage items <span aria-hidden="true">↗</span></button></div></div>
+            <div className="admin-heading-row"><div><span className="eyebrow">Your shop at a glance</span><h1>Overview</h1></div><div className="admin-heading-actions"><button className="button button-dark" onClick={() => setSection('items')}>Manage items <span aria-hidden="true">↗</span></button></div></div>
             <div className="metrics-grid">
               <Metric title="Visits today" value={displayMetrics.today} />
               <Metric title="Visits · last 7 days" value={displayMetrics.last7Days} />
@@ -662,6 +676,10 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
   const [saving, setSaving] = useState(false);
   const [existingImages, setExistingImages] = useState([]);
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const [categoryFilter, setCategoryFilter] = useState('All');
+
+  const categoryTabs = [{ id: 'All', title: 'All' }, ...categories.map((category) => ({ id: category.id, title: category.title }))];
+  const visibleProducts = categoryFilter === 'All' ? products : products.filter((product) => product.category === categoryFilter);
 
   function startCreate() {
     setEditing(null);
@@ -730,6 +748,7 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
 
       await onRefresh();
       setFormOpen(false);
+      setCategoryFilter(category);
       onSuccess(editing ? 'Item updated.' : 'New item added.');
     } catch (reason) {
       onError(reason.message);
@@ -770,7 +789,18 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
           <div className="editor-actions"><button className="button button-dark" disabled={saving}>{saving ? 'Uploading & saving…' : editing ? 'Save changes' : 'Add item'}</button><button type="button" className="text-link plain-button" onClick={() => setFormOpen(false)}>Cancel</button></div>
         </form>
       )}
-      <ProductManager products={products} onEdit={startEdit} onStock={onStock} onDelete={onDelete} />
+      <div className="category-filter-tabs" role="group" aria-label="Filter items by category">
+        {categoryTabs.map((tab) => (
+          <button key={tab.id} type="button" className={`category-filter-tab ${categoryFilter === tab.id ? 'active' : ''}`} aria-pressed={categoryFilter === tab.id} onClick={() => setCategoryFilter(tab.id)}>
+            {tab.title} <span>({tab.id === 'All' ? products.length : products.filter((product) => product.category === tab.id).length})</span>
+          </button>
+        ))}
+      </div>
+      {visibleProducts.length === 0 ? (
+        <p className="empty-state">{categoryFilter === 'All' ? 'No items yet. Add the first one to get started.' : `No ${categories.find((category) => category.id === categoryFilter)?.title} items yet.`}</p>
+      ) : (
+        <ProductManager products={visibleProducts} onEdit={startEdit} onStock={onStock} onDelete={onDelete} />
+      )}
     </section>
   );
 }
@@ -838,7 +868,7 @@ function SettingsSection() {
 
   return (
     <section className="admin-content settings-admin">
-      <div className="admin-heading-row"><div><span className="eyebrow">Customize your website</span><h1>Settings</h1></div><Link className="button button-outline" to="/">View shop <span aria-hidden="true">↗</span></Link></div>
+      <div className="admin-heading-row"><div><span className="eyebrow">Customize your website</span><h1>Settings</h1></div></div>
       <p className="settings-intro">Everything on your storefront updates from these settings. Leave an optional field blank to use the default (or hide it for announcement and Instagram).</p>
       {!loading && settingsError && (
         <p className="notice notice-error" role="alert">Couldn&apos;t load saved settings from Supabase ({settingsError}). Showing default values — saving will create/update row 1.</p>
