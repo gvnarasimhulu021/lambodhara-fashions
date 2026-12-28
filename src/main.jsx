@@ -14,9 +14,9 @@ import { SettingsProvider, defaultSettings, useSettings } from './settingsContex
 import './styles.css';
 
 const categories = [
-  { id: 'Mens', slug: 'men', title: "Men's", path: '/category/men', note: 'Everyday pieces, made to stay', image: 'https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=1000&q=85' },
-  { id: 'Womens', slug: 'women', title: "Women's", path: '/category/women', note: 'A little lovely, every day', image: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=85' },
-  { id: 'Jewellery', slug: 'jewellery', title: 'Jewellery', path: '/category/jewellery', note: 'The finishing touches', image: 'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=1000&q=85' },
+  { id: 'Mens', slug: 'men', title: "Men's", path: '/category/men', note: 'Everyday pieces, made to stay', image: 'https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1000&q=85', imageClass: 'object-cover object-top' },
+  { id: 'Womens', slug: 'women', title: "Women's", path: '/category/women', note: 'A little lovely, every day', image: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=85', imageClass: 'object-cover object-center' },
+  { id: 'Jewellery', slug: 'jewellery', title: 'Jewellery', path: '/category/jewellery', note: 'The finishing touches', image: 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1000&q=85', imageClass: 'object-cover object-center' },
 ];
 
 const categoryName = (id) => categories.find((category) => category.id.toLowerCase() === String(id || '').toLowerCase())?.title || 'Collection';
@@ -285,7 +285,7 @@ function Home() {
             return (
               <Link className="collection-card" to={category.path} key={category.id}>
                 <div className={`collection-image collection-image-${category.slug}`}>
-                  {image && <img src={image} alt="" loading="lazy" />}
+                  {image && <img className={category.imageClass} src={image} alt={category.title} loading="lazy" />}
                   <span className="collection-number">0{index + 1}</span>
                   <span className="collection-arrow" aria-hidden="true">↗</span>
                 </div>
