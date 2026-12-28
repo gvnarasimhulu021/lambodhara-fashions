@@ -16,7 +16,7 @@ import './styles.css';
 const categories = [
   { id: 'Mens', slug: 'men', title: "Men's", path: '/category/men', note: 'Everyday pieces, made to stay', image: 'https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1000&q=85', imageClass: 'object-cover object-top' },
   { id: 'Womens', slug: 'women', title: "Women's", path: '/category/women', note: 'A little lovely, every day', image: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=85', imageClass: 'object-cover object-center' },
-  { id: 'Jewellery', slug: 'jewellery', title: 'Jewellery', path: '/category/jewellery', note: 'The finishing touches', image: 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1000&q=85', imageClass: 'object-cover object-center' },
+  { id: 'Jewellery', slug: 'jewellery', title: 'Jewellery', path: '/category/jewellery', note: 'The finishing touches', image: 'https://images.unsplash.com/photo-1650455221359-3aebf920bcc5?auto=format&fit=crop&w=1400&q=90', imageClass: 'object-cover object-center' },
 ];
 
 const categoryName = (id) => categories.find((category) => category.id.toLowerCase() === String(id || '').toLowerCase())?.title || 'Collection';
@@ -158,7 +158,6 @@ function BrandMark() {
 
 function Header() {
   const { settings } = useSettings();
-  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <header className="site-header">
       {settings.announcement_text && (
@@ -175,18 +174,33 @@ function Header() {
           </a>
           <Link className="admin-login-link" to="/admin">Admin login</Link>
         </div>
-        <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-          <span /><span />
-        </button>
       </div>
-      <nav className={`main-nav ${menuOpen ? 'is-open' : ''}`} aria-label="Main navigation">
-        <NavLink to="/" end onClick={() => setMenuOpen(false)}>Home</NavLink>
-        <NavLink to="/category/men" onClick={() => setMenuOpen(false)}>Men&apos;s</NavLink>
-        <NavLink to="/category/women" onClick={() => setMenuOpen(false)}>Women&apos;s</NavLink>
-        <NavLink to="/category/jewellery" onClick={() => setMenuOpen(false)}>Jewellery</NavLink>
-        <NavLink className="admin-nav-link" to="/admin" onClick={() => setMenuOpen(false)}>Admin login</NavLink>
+      <nav className="main-nav" aria-label="Main navigation">
+        <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/category/men">Men&apos;s</NavLink>
+        <NavLink to="/category/women">Women&apos;s</NavLink>
+        <NavLink to="/category/jewellery">Jewellery</NavLink>
+        <NavLink className="admin-nav-link" to="/admin">Admin login</NavLink>
       </nav>
     </header>
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg className="footer-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z" />
+    </svg>
+  );
+}
+
+function InstagramIcon() {
+  return (
+    <svg className="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <rect x="3" y="3" width="18" height="18" rx="5" ry="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 
@@ -202,8 +216,16 @@ function Footer() {
         <p>{settings.business_hours}</p>
       </div>
       <div className="footer-links">
-        <a href={`tel:${phoneDigits(settings.contact_number)}`}>Call us · {settings.contact_number}</a>
-        {instagramHref && <a href={instagramHref} target="_blank" rel="noreferrer">Instagram ↗</a>}
+        <a className="footer-contact-link" href={`tel:${phoneDigits(settings.contact_number)}`}>
+          <PhoneIcon />
+          <span>Call us · {settings.contact_number}</span>
+        </a>
+        {instagramHref && (
+          <a className="footer-contact-link" href={instagramHref} target="_blank" rel="noreferrer">
+            <InstagramIcon />
+            <span>Follow on Instagram</span>
+          </a>
+        )}
         <Link className="footer-admin-link" to="/admin">Admin login</Link>
       </div>
       <span>© {new Date().getFullYear()} {settings.shop_name}</span>
@@ -543,7 +565,7 @@ function AdminDashboard({ user }) {
         <button className={section === 'overview' ? 'sidebar-link active' : 'sidebar-link'} onClick={() => setSection('overview')}>Overview</button>
         <button className={section === 'items' ? 'sidebar-link active' : 'sidebar-link'} onClick={() => setSection('items')}>Items <span>{products.length}</span></button>
         <button className={section === 'settings' ? 'sidebar-link active' : 'sidebar-link'} onClick={() => setSection('settings')}>Settings</button>
-        <div className="sidebar-bottom"><span>Signed in as <strong>{user.email}</strong></span><button className="sidebar-logout" onClick={logout}>Sign out</button><Link to="/" className="back-store-link">← View shop</Link></div>
+        <div className="sidebar-bottom"><span>Signed in as <strong>{user.email}</strong></span><button className="sidebar-logout" onClick={logout}>Sign out</button></div>
       </aside>
       <main className="admin-main">
         <div className="admin-topbar"><span className="eyebrow">{settings.shop_name}</span><span className="admin-user">Signed in as <strong>{user.email}</strong></span></div>
@@ -586,16 +608,51 @@ function ProductManager({ products, onEdit, onStock, onDelete }) {
           <div className="admin-product-row" key={product.id}>
             {image && <img src={image} alt="" />}
             <div className="admin-product-title"><strong>{product.name}</strong><span>{categoryName(product.category)} · {formatPrice(product.price)}</span></div>
-            <span className={`admin-stock ${product.in_stock ? '' : 'is-out'}`}>{product.in_stock ? 'Available' : 'Out of stock'}</span>
+            <span className={`admin-stock ${product.in_stock ? '' : 'is-out'}`}>{product.in_stock ? 'In stock' : 'Out of stock'}</span>
             <div className="admin-product-actions">
-              <button className="small-action" onClick={() => onEdit(product)}>Edit</button>
-              <button className="small-action" onClick={() => onStock(product, !product.in_stock)}>{product.in_stock ? 'Mark out' : 'Mark available'}</button>
-              <button className="small-action delete-action" onClick={() => onDelete(product)} aria-label={`Remove ${product.name}`}>Remove</button>
+              <button type="button" className="small-action" onClick={() => onEdit(product)}>Edit</button>
+              <button type="button" className={`small-action stock-action ${product.in_stock ? '' : 'is-in-stock'}`} onClick={() => onStock(product, !product.in_stock)}>{product.in_stock ? 'Mark as out of stock' : 'Mark as in stock'}</button>
+              <button type="button" className="small-action delete-action" onClick={() => onDelete(product)} aria-label={`Remove ${product.name}`}>Remove</button>
             </div>
           </div>
         );
       })}
     </div>
+  );
+}
+
+function SelectedPhotoPreview({ file, index, onRemove }) {
+  const [previewUrl, setPreviewUrl] = useState('');
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return (
+    <div className="editor-photo">
+      {previewUrl && <img src={previewUrl} alt={`New photo ${index + 1}`} />}
+      <span className="editor-photo-badge">New {index + 1}</span>
+      <button type="button" aria-label={`Remove selected photo ${index + 1}`} onClick={onRemove}>×</button>
+    </div>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg className="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+      <circle cx="12" cy="13" r="4" />
+    </svg>
+  );
+}
+
+function GalleryIcon() {
+  return (
+    <svg className="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <path d="M21 15l-5-5L5 21" />
+    </svg>
   );
 }
 
@@ -621,15 +678,19 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
     onError('');
   }
   function handleFiles(event) {
-    const selected = Array.from(event.target.files || []);
+    const input = event.currentTarget;
+    const selected = Array.from(input.files || []);
+    if (!selected.length) return;
     const room = 4 - existingImages.length - selectedFiles.length;
     if (selected.length > room) {
-      onError(`You can add ${room} more photo${room === 1 ? '' : 's'} (up to four total).`);
-      event.target.value = '';
+      onError(room <= 0
+        ? 'You can add up to 4 photos per item. Remove one to add another.'
+        : `You can add ${room} more photo${room === 1 ? '' : 's'} (up to four total).`);
+      input.value = '';
       return;
     }
     setSelectedFiles([...selectedFiles, ...selected]);
-    event.target.value = '';
+    input.value = '';
     onError('');
   }
   async function save(event) {
@@ -688,9 +749,24 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
             <label>Price in rupees<input name="price" required type="number" min="0" step="1" defaultValue={editing?.price ?? ''} placeholder="1290" /></label>
             <label>Collection<select name="category" defaultValue={editing?.category || 'Womens'}>{categories.map((category) => <option value={category.id} key={category.id}>{category.title}</option>)}</select></label>
             <label className="editor-description">Description<textarea name="description" maxLength={2000} rows={3} defaultValue={editing?.description || ''} placeholder="A few words about the piece…" /></label>
-            <label className="file-picker">{editing ? 'Add more photos' : 'Item photos'}<input type="file" name="images" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={handleFiles} /><small>JPG, PNG, WebP or AVIF · up to 4 photos · uploaded to Cloudinary</small></label>
+            <div className="file-picker">
+              <span className="file-picker-label">{editing ? 'Item photos' : 'Item photos'}</span>
+              <div className="photo-upload-buttons">
+                <label className="photo-upload-button">
+                  <CameraIcon />
+                  <span>Take Photo</span>
+                  <input type="file" accept="image/*" capture="environment" aria-label="Take Photo" onChange={handleFiles} />
+                </label>
+                <label className="photo-upload-button">
+                  <GalleryIcon />
+                  <span>Choose from Gallery</span>
+                  <input type="file" accept="image/*" multiple aria-label="Choose from Gallery" onChange={handleFiles} />
+                </label>
+              </div>
+              <small>Up to 4 photos ({existingImages.length + selectedFiles.length}/4 added) · uploaded to Cloudinary when you save</small>
+            </div>
           </div>
-          {(existingImages.length > 0 || selectedFiles.length > 0) && <div className="editor-photos">{existingImages.map((image, index) => <div className="editor-photo" key={image}><img src={image} alt={`Photo ${index + 1}`} /><button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => setExistingImages(existingImages.filter((_, photoIndex) => photoIndex !== index))}>×</button></div>)}{selectedFiles.map((file, index) => <div className="editor-photo" key={`${file.name}-${index}`}><span>{file.name}</span><button type="button" aria-label={`Remove selected photo ${file.name}`} onClick={() => setSelectedFiles(selectedFiles.filter((_, fileIndex) => fileIndex !== index))}>×</button></div>)}</div>}
+          {(existingImages.length > 0 || selectedFiles.length > 0) && <div className="editor-photos">{existingImages.map((image, index) => <div className="editor-photo" key={image}><img src={image} alt={`Photo ${index + 1}`} /><button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => setExistingImages(existingImages.filter((_, photoIndex) => photoIndex !== index))}>×</button></div>)}{selectedFiles.map((file, index) => <SelectedPhotoPreview key={`${file.name}-${file.lastModified}-${index}`} file={file} index={index} onRemove={() => setSelectedFiles(selectedFiles.filter((_, fileIndex) => fileIndex !== index))} />)}</div>}
           <div className="editor-actions"><button className="button button-dark" disabled={saving}>{saving ? 'Uploading & saving…' : editing ? 'Save changes' : 'Add item'}</button><button type="button" className="text-link plain-button" onClick={() => setFormOpen(false)}>Cancel</button></div>
         </form>
       )}
