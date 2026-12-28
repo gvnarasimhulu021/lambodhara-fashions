@@ -99,6 +99,7 @@ img { display: block; width: 100%; }
 .product-category { margin: 3px 0 0; color: var(--muted); font-size: 9px; }
 .product-price { flex: none; padding-top: 1px; font-size: 11px; font-weight: 600; }
 .empty-state { padding: 25px 0; color: var(--muted); font-size: 13px; }
+.empty-state p { margin: 0 0 12px; }
 .visit-note { display: flex; min-height: 220px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 30px; background: #e9ede5; text-align: center; }
 .visit-note p { margin: 3px 0 4px; font-family: var(--serif); font-size: 30px; }
 .visit-note > a { color: var(--green); font-size: 11px; font-weight: 700; }
@@ -197,12 +198,19 @@ img { display: block; width: 100%; }
 .admin-list-heading { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 49px; margin-bottom: 19px; }
 .admin-list-heading h2 { font-size: 27px; }
 .plain-button { background: none; }
-.category-filter-tabs { display: flex; align-items: center; gap: 8px; margin: -5px 0 22px; padding-bottom: 2px; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--line); }
+.category-filter-tabs { display: flex; align-items: center; gap: 8px; margin: -5px 0 14px; padding-bottom: 2px; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--line); }
 .category-filter-tab { display: inline-flex; min-height: 36px; flex: none; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border: 1px solid transparent; background: transparent; color: #60655e; cursor: pointer; font-size: 11px; font-weight: 600; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
 .category-filter-tab span { color: #969a92; font-size: 10px; font-weight: 500; }
 .category-filter-tab:hover { background: #eef2ec; color: var(--green); }
 .category-filter-tab.active { border-color: var(--green); background: var(--green); color: #fff; }
 .category-filter-tab.active span { color: rgba(255, 255, 255, .82); }
+.stock-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 0 0 18px; }
+.stock-filter-label { margin-right: 2px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.stock-filter-chip { display: inline-flex; min-height: 30px; align-items: center; gap: 5px; padding: 5px 11px; border: 1px solid #d7dcd3; border-radius: 99px; background: #fff; color: #60655e; cursor: pointer; font-size: 10px; font-weight: 600; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.stock-filter-chip span { color: #969a92; font-size: 9px; font-weight: 500; }
+.stock-filter-chip:hover { border-color: var(--green); color: var(--green); }
+.stock-filter-chip.active { border-color: var(--green); background: #e8f0e7; color: var(--green); }
+.stock-filter-chip.active span { color: var(--green); }
 .admin-product-list { border-top: 1px solid var(--line); }
 .admin-product-row { display: grid; min-height: 80px; grid-template-columns: 49px minmax(110px, 1fr) 110px auto; align-items: center; gap: 13px; padding: 10px 3px; border-bottom: 1px solid var(--line); }
 .admin-product-row > img { width: 49px; height: 59px; object-fit: cover; background: #eae9e3; }
@@ -378,9 +386,12 @@ img { display: block; width: 100%; }
   .metric-card span { font-size: 8px; }
   .metric-card strong { font-size: 26px; }
   .admin-list-heading { margin-top: 36px; }
-  .category-filter-tabs { gap: 6px; margin: -5px -17px 18px; padding: 0 17px 2px; }
+  .category-filter-tabs { gap: 6px; margin: -5px -17px 12px; padding: 0 17px 2px; }
   .category-filter-tab { min-height: 36px; padding: 7px 11px; font-size: 10px; }
   .category-filter-tab span { font-size: 9px; }
+  .stock-filter-row { gap: 6px; margin: 0 0 15px; }
+  .stock-filter-chip { min-height: 32px; padding: 5px 10px; font-size: 9px; }
+  .stock-filter-label { font-size: 8px; }
   .admin-product-row { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 9px 10px; }
   .admin-product-row > img { width: 42px; height: 52px; grid-row: 1 / span 2; }
   .admin-product-title { align-self: center; }

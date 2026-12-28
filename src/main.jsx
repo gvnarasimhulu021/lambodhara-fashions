@@ -677,9 +677,23 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
   const [existingImages, setExistingImages] = useState([]);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [stockFilter, setStockFilter] = useState('all');
 
   const categoryTabs = [{ id: 'All', title: 'All' }, ...categories.map((category) => ({ id: category.id, title: category.title }))];
-  const visibleProducts = categoryFilter === 'All' ? products : products.filter((product) => product.category === categoryFilter);
+  const categoryProducts = categoryFilter === 'All' ? products : products.filter((product) => product.category === categoryFilter);
+  // Keep in-stock items first, out-of-stock items grouped at the bottom
+  const sortedProducts = [...categoryProducts].sort((a, b) => Number(!a.in_stock) - Number(!b.in_stock));
+  const stockCounts = {
+    all: categoryProducts.length,
+    in: categoryProducts.filter((product) => product.in_stock).length,
+    out: categoryProducts.filter((product) => !product.in_stock).length,
+  };
+  const visibleProducts = stockFilter === 'all' ? sortedProducts : sortedProducts.filter((product) => (stockFilter === 'in' ? product.in_stock : !product.in_stock));
+
+  function selectCategory(id) {
+    setCategoryFilter(id);
+    setStockFilter('all');
+  }
 
   function startCreate() {
     setEditing(null);
@@ -749,6 +763,7 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
       await onRefresh();
       setFormOpen(false);
       setCategoryFilter(category);
+      setStockFilter('all');
       onSuccess(editing ? 'Item updated.' : 'New item added.');
     } catch (reason) {
       onError(reason.message);
@@ -791,13 +806,32 @@ function ItemsSection({ products, onRefresh, onStock, onDelete, onError, onSucce
       )}
       <div className="category-filter-tabs" role="group" aria-label="Filter items by category">
         {categoryTabs.map((tab) => (
-          <button key={tab.id} type="button" className={`category-filter-tab ${categoryFilter === tab.id ? 'active' : ''}`} aria-pressed={categoryFilter === tab.id} onClick={() => setCategoryFilter(tab.id)}>
+          <button key={tab.id} type="button" className={`category-filter-tab ${categoryFilter === tab.id ? 'active' : ''}`} aria-pressed={categoryFilter === tab.id} onClick={() => selectCategory(tab.id)}>
             {tab.title} <span>({tab.id === 'All' ? products.length : products.filter((product) => product.category === tab.id).length})</span>
           </button>
         ))}
       </div>
+      <div className="stock-filter-row" role="group" aria-label="Filter items by stock status">
+        <span className="stock-filter-label">Stock</span>
+        {[
+          { id: 'all', title: 'All stock' },
+          { id: 'in', title: 'In stock' },
+          { id: 'out', title: 'Out of stock' },
+        ].map((option) => (
+          <button key={option.id} type="button" className={`stock-filter-chip ${stockFilter === option.id ? 'active' : ''}`} aria-pressed={stockFilter === option.id} onClick={() => setStockFilter(option.id)}>
+            {option.title} <span>({stockCounts[option.id]})</span>
+          </button>
+        ))}
+      </div>
       {visibleProducts.length === 0 ? (
-        <p className="empty-state">{categoryFilter === 'All' ? 'No items yet. Add the first one to get started.' : `No ${categories.find((category) => category.id === categoryFilter)?.title} items yet.`}</p>
+        <div className="empty-state">
+          <p>{categoryFilter === 'All' && stockFilter === 'all'
+            ? 'No items yet. Add the first one to get started.'
+            : `No ${stockFilter === 'in' ? 'in-stock ' : stockFilter === 'out' ? 'out-of-stock ' : ''}${categoryFilter === 'All' ? '' : `${categories.find((category) => category.id === categoryFilter)?.title} `}items found.`}</p>
+          {(categoryFilter !== 'All' || stockFilter !== 'all') && (
+            <button type="button" className="small-action" onClick={() => { setCategoryFilter('All'); setStockFilter('all'); }}>Show all items</button>
+          )}
+        </div>
       ) : (
         <ProductManager products={visibleProducts} onEdit={startEdit} onStock={onStock} onDelete={onDelete} />
       )}
