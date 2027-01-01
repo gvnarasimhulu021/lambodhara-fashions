@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.pages.lambodhara_fashions.twa",
+      "sha256_cert_fingerprints": [
+        "EF:FE:97:8F:94:0C:CA:F2:BD:F8:F7:AD:61:E0:3C:49:FB:1F:B8:44:B7:7C:B8:1D:64:EE:70:99:ED:46:6E:CA"
+      ]
+    }
+  }
+]
