@@ -51,9 +51,17 @@ Requirements: Node.js 20 or newer and npm.
 
    Open `http://localhost:5173`. Use **Admin login** in the header or footer to open `/admin`.
 
+## Demo stock (21 items per category)
+
+To test the storefront sections and the Admin category + stock filters with plenty of items:
+
+1. Open **Supabase Dashboard → SQL Editor** and run `supabase-seed-stock.sql`.
+2. It adds **21 Mens, 21 Womens and 21 Jewellery** items (63 total), with **17 in stock and 4 out of stock** in each category so every filter combination has results.
+3. It is idempotent (checks `name` + `category` before inserting), so re-running it will never duplicate items, and it leaves your existing products and settings untouched. Images are hosted on Unsplash, so no Cloudinary uploads are needed for the demo data.
+
 ## Supabase tables
 
-- `products`: `id`, `name`, `category` (`'Mens' | 'Womens' | 'Jewellery'`), `price`, `description`, `images` (`jsonb` array of Cloudinary `secure_url` strings), `in_stock` (boolean), `created_at`
+- `products`: `id`, `name`, `category` (`'Mens' | 'Womens' | 'Jewellery'`), `price`, `description`, `images` (`text[]` array of Cloudinary `secure_url` strings), `in_stock` (boolean), `created_at`
 - `settings` (row `id = 1`, editable entirely from `/admin` → **Settings**):
   - Contact & WhatsApp: `whatsapp_number`, `contact_number`, `whatsapp_message_template` (`{product_name}`, `{price}`, `{url}` placeholders)
   - Shop Details: `shop_name`, `tagline`, `location`, `address`, `business_hours`, `instagram_url`
